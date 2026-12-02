@@ -25,4 +25,6 @@ thead th{background:#dfeceb}
 tfoot td{font-weight:bold;background:#fff7d6}
 tr.zero td{color:#aaa}
 td.who{text-align:left}
-th:nth-child(2){text-align:left}
+th:nth-child(2),th:nth-child(3){text-align:left}
+td{white-space:nowrap}
+td.who:last-child{white-space:normal}

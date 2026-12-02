@@ -151,7 +151,9 @@
       if (r.pid !== '') { o.set[r.pid] = 1; monthSet[r.pid] = 1; }
     });
     var rows = perDay.map(function (o) {
-      return { date: y + '/' + pad(m) + '/' + pad(o.day), visitors: sortVisitors(Object.keys(o.vis)), people: Object.keys(o.set).length, count: o.count };
+      var nx = new Date(Date.UTC(y, m - 1, o.day + 1));
+      var range = pad(m) + '/' + pad(o.day) + ' 09:00〜' + pad(nx.getUTCMonth() + 1) + '/' + pad(nx.getUTCDate()) + ' 08:59';
+      return { date: y + '/' + pad(m) + '/' + pad(o.day), range: range, visitors: sortVisitors(Object.keys(o.vis)), people: Object.keys(o.set).length, count: o.count };
     });
     return { rows: rows, total: { visitors: sortVisitors(Object.keys(monthVis)), people: Object.keys(monthSet).length, count: monthCount } };
   }
@@ -165,9 +167,9 @@
     return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
   function toCSV(result) {
-    var lines = [['日付', '担当者', '人数', '件数']];
-    result.rows.forEach(function (r) { lines.push([r.date, r.visitors.join('、'), r.people, r.count]); });
-    lines.push(['月合計', result.total.visitors.join('、'), result.total.people, result.total.count]);
+    var lines = [['日付', '集計範囲', '担当者', '人数', '件数']];
+    result.rows.forEach(function (r) { lines.push([r.date, r.range, r.visitors.join('、'), r.people, r.count]); });
+    lines.push(['月合計', '', result.total.visitors.join('、'), result.total.people, result.total.count]);
     return '﻿' + lines.map(function (l) { return l.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 

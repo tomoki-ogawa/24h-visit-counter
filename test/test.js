@@ -38,10 +38,12 @@ function run(file, expEnc) {
   assert.strictEqual(n.rows.length, 30);
   assert.deepStrictEqual([n.rows[29].people, n.rows[29].count], [2, 3]);
   assert.deepStrictEqual([n.total.people, n.total.count], [3, 4]);
+  assert.strictEqual(d(1).range, '12/01 09:00〜12/02 08:59');
+  assert.strictEqual(d(31).range, '12/31 09:00〜01/01 08:59');
   // 出力CSV
   const csv = C.toCSV(r);
-  assert.ok(csv.startsWith('﻿日付,担当者,人数,件数\r\n2026/12/01,山田 花子,1,1\r\n'));
-  assert.ok(csv.endsWith('月合計,佐藤 太郎、山田 花子、鈴木 一郎,5,7\r\n'));
+  assert.ok(csv.startsWith('﻿日付,集計範囲,担当者,人数,件数\r\n2026/12/01,12/01 09:00〜12/02 08:59,山田 花子,1,1\r\n'));
+  assert.ok(csv.endsWith('月合計,,佐藤 太郎、山田 花子、鈴木 一郎,5,7\r\n'));
   console.log('OK', file, dec.encoding);
 }
 run('dummy_utf8.csv', 'UTF-8 (BOM付き)');
