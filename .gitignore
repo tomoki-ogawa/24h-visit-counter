@@ -1,0 +1,6 @@
+# 患者データ保護: 実データのCSVは絶対にコミットしない
+*.csv
+*.CSV
+# 架空のダミーCSVのみ例外
+!samples/dummy_*.csv
+node_modules/

@@ -1,0 +1,153 @@
+/* 集計ロジック（ブラウザ・Node 両対応）。外部通信は一切行わない。 */
+(function (root) {
+  'use strict';
+
+  // ---------- 文字コード判別 ----------
+  function decodeBuffer(buf) {
+    var u8 = new Uint8Array(buf);
+    if (u8.length >= 3 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf) {
+      return { text: new TextDecoder('utf-8').decode(u8.subarray(3)), encoding: 'UTF-8 (BOM付き)' };
+    }
+    try {
+      return { text: new TextDecoder('utf-8', { fatal: true }).decode(u8), encoding: 'UTF-8' };
+    } catch (e) {
+      return { text: new TextDecoder('shift_jis').decode(u8), encoding: 'Shift_JIS' };
+    }
+  }
+
+  // ---------- CSVパース（引用符・改行含むセル対応） ----------
+  function parseCSV(text) {
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    var firstLine = text.split(/\r\n|\n|\r/)[0] || '';
+    var delim = (firstLine.split('\t').length > firstLine.split(',').length) ? '\t' : ',';
+    var rows = [], row = [], cell = '', inQ = false, i = 0, n = text.length, c;
+    while (i < n) {
+      c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        cell += c; i++; continue;
+      }
+      if (c === '"') { inQ = true; i++; }
+      else if (c === delim) { row.push(cell); cell = ''; i++; }
+      else if (c === '\r' || c === '\n') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); cell = ''; rows.push(row); row = []; i++;
+      } else { cell += c; i++; }
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return !(r.length === 1 && r[0].trim() === ''); });
+  }
+
+  // ---------- 列名の自動推定 ----------
+  var CANDIDATES = {
+    patient: ['患者id', '患者ｉｄ', '患者番号', '患者コード', '利用者id', '利用者番号', '利用者コード', 'ご利用者id', '利用者', '患者', 'id', 'patientid', 'カルテ番号', '対象者id'],
+    date: ['訪問日', '訪問年月日', '日付', 'サービス提供日', '提供日', '実施日', '訪問実施日', '実績日', '年月日', '訪問日付', 'date'],
+    time: ['開始時間', '開始時刻', '訪問開始時間', '訪問開始時刻', '開始', '訪問時間', '訪問時刻', '時間', '時刻', 'starttime'],
+    visitor: ['訪問者1', '訪問者１', '訪問者', '訪問者名', '訪問者名1', '担当者1', '担当者', '職員1', '職員', '従業者', 'スタッフ', '担当職員', '訪問職員']
+  };
+  function norm(s) {
+    return String(s == null ? '' : s).normalize('NFKC').replace(/[\s　"'_\-]/g, '').toLowerCase();
+  }
+  function guessColumns(headers) {
+    var h = headers.map(norm), used = {}, res = {};
+    ['patient', 'date', 'time', 'visitor'].forEach(function (key) {
+      var cands = CANDIDATES[key].map(norm), idx = -1, k, j;
+      for (k = 0; k < cands.length && idx < 0; k++)           // 完全一致（候補の優先順）
+        for (j = 0; j < h.length; j++) if (!used[j] && h[j] === cands[k]) { idx = j; break; }
+      for (k = 0; k < cands.length && idx < 0; k++)           // 部分一致
+        for (j = 0; j < h.length; j++) if (!used[j] && h[j] && cands[k].length >= 2 && h[j].indexOf(cands[k]) >= 0) { idx = j; break; }
+      res[key] = idx;
+      if (idx >= 0) used[idx] = true;
+    });
+    return res;
+  }
+
+  // ---------- 日付パース ----------
+  function validYMD(y, m, d) {
+    if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1) return null;
+    var dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return d <= dim ? { y: y, m: m, d: d } : null;
+  }
+  function parseDate(s) {
+    s = String(s == null ? '' : s).normalize('NFKC').trim();
+    var m = s.match(/^(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})(?!\d)/);
+    if (m) return validYMD(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{4})(\d{2})(\d{2})(?!\d)/);   // 20261201（後ろに時刻が続いても可）
+    if (m) return validYMD(+m[1], +m[2], +m[3]);
+    return null;
+  }
+
+  function normId(s) { return String(s == null ? '' : s).normalize('NFKC').trim(); }
+  function normName(s) { return String(s == null ? '' : s).normalize('NFKC').replace(/\s+/g, ' ').trim(); }
+  var BLANK = '(未入力)';
+
+  // ---------- レコード化 ----------
+  function buildRecords(rows, map) {
+    var out = [], bad = 0;
+    for (var i = 1; i < rows.length; i++) {
+      var r = rows[i], dt = parseDate(r[map.date]);
+      if (!dt) { bad++; continue; }
+      out.push({
+        y: dt.y, m: dt.m, d: dt.d,
+        pid: normId(r[map.patient]),
+        visitor: map.visitor >= 0 ? (normName(r[map.visitor]) || BLANK) : BLANK
+      });
+    }
+    return { records: out, badDates: bad };
+  }
+  function listMonths(records) {
+    var s = {};
+    records.forEach(function (r) { s[r.y * 100 + r.m] = 1; });
+    return Object.keys(s).map(Number).sort(function (a, b) { return a - b; });
+  }
+  function listVisitors(records) {
+    var s = {};
+    records.forEach(function (r) { s[r.visitor] = (s[r.visitor] || 0) + 1; });
+    return Object.keys(s).sort(function (a, b) {
+      if (a === BLANK) return 1; if (b === BLANK) return -1;
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+  }
+
+  // ---------- 集計 ----------
+  // ym: 202612 / visitors: 集計対象の訪問者名の配列
+  function aggregate(records, ym, visitors) {
+    var y = Math.floor(ym / 100), m = ym % 100;
+    var days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var allow = {}; visitors.forEach(function (v) { allow[v] = 1; });
+    var perDay = [], monthSet = {}, monthCount = 0, d;
+    for (d = 1; d <= days; d++) perDay.push({ day: d, set: {}, count: 0 });
+    records.forEach(function (r) {
+      if (r.y !== y || r.m !== m || !allow[r.visitor]) return;
+      var o = perDay[r.d - 1];
+      o.count++; monthCount++;
+      if (r.pid !== '') { o.set[r.pid] = 1; monthSet[r.pid] = 1; }
+    });
+    var rows = perDay.map(function (o) {
+      return { date: y + '/' + pad(m) + '/' + pad(o.day), people: Object.keys(o.set).length, count: o.count };
+    });
+    return { rows: rows, total: { people: Object.keys(monthSet).length, count: monthCount } };
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // ---------- CSV出力（BOM付きUTF-8, CRLF） ----------
+  function csvCell(v) {
+    v = String(v);
+    // 数式として解釈されないよう先頭の = + - @ を無害化
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function toCSV(result) {
+    var lines = [['日付', '人数', '件数']];
+    result.rows.forEach(function (r) { lines.push([r.date, r.people, r.count]); });
+    lines.push(['月合計', result.total.people, result.total.count]);
+    return '﻿' + lines.map(function (l) { return l.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  var api = { decodeBuffer: decodeBuffer, parseCSV: parseCSV, guessColumns: guessColumns, parseDate: parseDate,
+    buildRecords: buildRecords, listMonths: listMonths, listVisitors: listVisitors, aggregate: aggregate, toCSV: toCSV, BLANK: BLANK };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
+})(typeof self !== 'undefined' ? self : this);

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>24時間対応 集計ツール</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>24時間対応 集計ツール</h1>
+  <p class="privacy">🔒 データは外部に送信されず、このパソコンの中だけで処理されます。</p>
+
+  <section>
+    <h2>① CSVファイルを読み込む</h2>
+    <div id="drop" tabindex="0">
+      ここにCSVファイルをドラッグ＆ドロップ<br>または
+      <label class="btn">ファイルを選択<input type="file" id="file" accept=".csv,text/csv" hidden></label>
+      <div id="fileinfo" class="note"></div>
+    </div>
+    <div id="error" class="error" role="alert"></div>
+  </section>
+
+  <section id="s-map" hidden>
+    <h2>② 列の対応を確認する</h2>
+    <p class="note">列名から自動で推定しました。違う場合はプルダウンで選び直してください。</p>
+    <div class="grid">
+      <label>患者ID <select id="m-patient"></select></label>
+      <label>訪問日 <select id="m-date"></select></label>
+      <label>開始時間 <select id="m-time"></select></label>
+      <label>訪問者1 <select id="m-visitor"></select></label>
+    </div>
+    <button id="confirm" class="btn primary">この内容で確定</button>
+    <div id="mapinfo" class="note"></div>
+  </section>
+
+  <section id="s-cond" hidden>
+    <h2>③ 集計条件</h2>
+    <label>集計する年月 <select id="month"></select></label>
+    <fieldset>
+      <legend>集計対象の訪問者</legend>
+      <div class="row">
+        <button type="button" id="all" class="btn small">全選択</button>
+        <button type="button" id="none" class="btn small">全解除</button>
+      </div>
+      <div id="visitors"></div>
+    </fieldset>
+  </section>
+
+  <section id="s-res" hidden>
+    <h2>④ 集計結果</h2>
+    <button id="dl" class="btn primary">結果をCSVでダウンロード</button>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>日付</th><th>人数</th><th>件数</th></tr></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
