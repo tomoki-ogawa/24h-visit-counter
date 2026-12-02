@@ -29,3 +29,8 @@ node test/test.js          # 集計ロジックの検証（Node.js 18以上）
 python3 test/make_samples.py   # ダミーCSV（samples/）の再生成
 ```
 `samples/dummy_utf8.csv`（UTF-8 BOM付き）と `samples/dummy_sjis.csv`（Shift_JIS）は架空のデータです。
+
+### 動作確認用の大きめダミーデータ
+`samples/dummy_large_utf8.csv` / `samples/dummy_large_sjis.csv`（同内容・架空・約420行・2026年10〜12月）。
+訪問者6名＋空欄、記録のない日、3種類の日付形式、読めない日付1行を含みます。
+2026年12月・訪問者全員で集計すると **月合計 人数40 / 件数130**、除外行は1行と表示されれば正常です（`python3 test/make_large_sample.py` で再生成）。
