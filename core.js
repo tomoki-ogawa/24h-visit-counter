@@ -103,13 +103,16 @@
     records.forEach(function (r) { s[r.y * 100 + r.m] = 1; });
     return Object.keys(s).map(Number).sort(function (a, b) { return a - b; });
   }
-  function listVisitors(records) {
-    var s = {};
-    records.forEach(function (r) { s[r.visitor] = (s[r.visitor] || 0) + 1; });
-    return Object.keys(s).sort(function (a, b) {
+  function sortVisitors(arr) {
+    return arr.sort(function (a, b) {
       if (a === BLANK) return 1; if (b === BLANK) return -1;
       return a < b ? -1 : a > b ? 1 : 0;
     });
+  }
+  function listVisitors(records) {
+    var s = {};
+    records.forEach(function (r) { s[r.visitor] = 1; });
+    return sortVisitors(Object.keys(s));
   }
 
   // ---------- 集計 ----------
@@ -118,18 +121,18 @@
     var y = Math.floor(ym / 100), m = ym % 100;
     var days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     var allow = {}; visitors.forEach(function (v) { allow[v] = 1; });
-    var perDay = [], monthSet = {}, monthCount = 0, d;
-    for (d = 1; d <= days; d++) perDay.push({ day: d, set: {}, count: 0 });
+    var perDay = [], monthSet = {}, monthVis = {}, monthCount = 0, d;
+    for (d = 1; d <= days; d++) perDay.push({ day: d, set: {}, vis: {}, count: 0 });
     records.forEach(function (r) {
       if (r.y !== y || r.m !== m || !allow[r.visitor]) return;
       var o = perDay[r.d - 1];
-      o.count++; monthCount++;
+      o.count++; monthCount++; o.vis[r.visitor] = 1; monthVis[r.visitor] = 1;
       if (r.pid !== '') { o.set[r.pid] = 1; monthSet[r.pid] = 1; }
     });
     var rows = perDay.map(function (o) {
-      return { date: y + '/' + pad(m) + '/' + pad(o.day), people: Object.keys(o.set).length, count: o.count };
+      return { date: y + '/' + pad(m) + '/' + pad(o.day), visitors: sortVisitors(Object.keys(o.vis)), people: Object.keys(o.set).length, count: o.count };
     });
-    return { rows: rows, total: { people: Object.keys(monthSet).length, count: monthCount } };
+    return { rows: rows, total: { visitors: sortVisitors(Object.keys(monthVis)), people: Object.keys(monthSet).length, count: monthCount } };
   }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -141,9 +144,9 @@
     return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
   function toCSV(result) {
-    var lines = [['日付', '人数', '件数']];
-    result.rows.forEach(function (r) { lines.push([r.date, r.people, r.count]); });
-    lines.push(['月合計', result.total.people, result.total.count]);
+    var lines = [['日付', '担当者', '人数', '件数']];
+    result.rows.forEach(function (r) { lines.push([r.date, r.visitors.join('、'), r.people, r.count]); });
+    lines.push(['月合計', result.total.visitors.join('、'), result.total.people, result.total.count]);
     return '﻿' + lines.map(function (l) { return l.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 

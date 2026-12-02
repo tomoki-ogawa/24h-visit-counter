@@ -23,19 +23,25 @@ function run(file, expEnc) {
   assert.deepStrictEqual([d(3).people, d(3).count], [2, 3]);
   assert.deepStrictEqual([d(15).people, d(15).count], [1, 1]);
   assert.deepStrictEqual([d(31).people, d(31).count], [2, 2]);
-  assert.deepStrictEqual(r.total, { people: 5, count: 9 }); // P001-P005 / 9件（11月分は除外）
-  // 訪問者で絞り込み
+  assert.deepStrictEqual([r.total.people, r.total.count], [5, 9]);
+  assert.deepStrictEqual(r.total.visitors, ['佐藤 太郎', '山田 花子', '鈴木 一郎']); // P001-P005 / 9件（11月分は除外）
+  assert.deepStrictEqual(d(1).visitors, ['佐藤 太郎', '山田 花子']);
+  assert.deepStrictEqual(d(2).visitors, []);
+  assert.deepStrictEqual(d(3).visitors, ['山田 花子', '鈴木 一郎']);
+    // 訪問者で絞り込み
   const r2 = C.aggregate(records, 202612, ['山田 花子']);
-  assert.deepStrictEqual(r2.total, { people: 4, count: 5 }); // P001,P003,P005,P002
+  assert.deepStrictEqual([r2.total.people, r2.total.count], [4, 5]); // P001,P003,P005,P002
   assert.deepStrictEqual([r2.rows[0].people, r2.rows[0].count], [1, 2]);
-  assert.deepStrictEqual(C.aggregate(records, 202612, []).total, { people: 0, count: 0 });
+  assert.deepStrictEqual(r2.rows[0].visitors, ['山田 花子']); // チェックした人のみ
+  assert.deepStrictEqual(r2.rows[2].visitors, ['山田 花子']); // 12/3は鈴木も担当だが対象外
+  assert.deepStrictEqual(C.aggregate(records, 202612, []).total, { visitors: [], people: 0, count: 0 });
   // 11月（30日まで）
   const n = C.aggregate(records, 202611, all);
-  assert.strictEqual(n.rows.length, 30); assert.deepStrictEqual(n.total, { people: 2, count: 2 });
+  assert.strictEqual(n.rows.length, 30); assert.deepStrictEqual([n.total.people, n.total.count], [2, 2]);
   // 出力CSV
   const csv = C.toCSV(r);
-  assert.ok(csv.startsWith('﻿日付,人数,件数\r\n2026/12/01,2,3\r\n'));
-  assert.ok(csv.endsWith('月合計,5,9\r\n'));
+  assert.ok(csv.startsWith('﻿日付,担当者,人数,件数\r\n2026/12/01,佐藤 太郎、山田 花子,2,3\r\n'));
+  assert.ok(csv.endsWith('月合計,佐藤 太郎、山田 花子、鈴木 一郎,5,9\r\n'));
   console.log('OK', file, dec.encoding);
 }
 run('dummy_utf8.csv', 'UTF-8 (BOM付き)');

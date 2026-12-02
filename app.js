@@ -88,11 +88,11 @@
     lastResult.rows.forEach(function (r) {
       var tr = document.createElement('tr');
       if (!r.count) tr.className = 'zero';
-      tr.appendChild(td(r.date)); tr.appendChild(td(r.people)); tr.appendChild(td(r.count)); tb.appendChild(tr);
+      tr.appendChild(td(r.date)); var v = td(r.visitors.join('、')); v.className = 'who'; tr.appendChild(v); tr.appendChild(td(r.people)); tr.appendChild(td(r.count)); tb.appendChild(tr);
     });
     var tf = $('tfoot'); tf.innerHTML = '';
     var t = document.createElement('tr');
-    t.appendChild(td('月合計')); t.appendChild(td(lastResult.total.people)); t.appendChild(td(lastResult.total.count));
+    t.appendChild(td('月合計')); var tv = td(lastResult.total.visitors.join('、')); tv.className = 'who'; t.appendChild(tv); t.appendChild(td(lastResult.total.people)); t.appendChild(td(lastResult.total.count));
     tf.appendChild(t);
   }
 
