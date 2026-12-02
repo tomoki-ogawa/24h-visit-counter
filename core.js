@@ -80,23 +80,44 @@
     return null;
   }
 
+  // ---------- 時刻パース（戻り値: 0〜23 の時 / 読めなければ null） ----------
+  function parseHour(s) {
+    s = String(s == null ? '' : s).normalize('NFKC').trim();
+    var m = s.match(/(?:^|[\sT])(\d{1,2})\s*[:時]\s*(\d{1,2})?/);
+    if (!m) { m = s.match(/^(\d{1,2})(\d{2})(\d{2})?$/); }   // 0900 / 090000
+    if (!m) return null;
+    var h = +m[1];
+    return h >= 0 && h <= 23 ? h : null;
+  }
+  // 1日の区切り: 当日 09:00 〜 翌日 08:59 を1日とする
+  var DAY_START_HOUR = 9;
+  function shiftBack(dt) {
+    var t = new Date(Date.UTC(dt.y, dt.m - 1, dt.d - 1));
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+  }
+
   function normId(s) { return String(s == null ? '' : s).normalize('NFKC').trim(); }
   function normName(s) { return String(s == null ? '' : s).normalize('NFKC').replace(/\s+/g, ' ').trim(); }
   var BLANK = '(未入力)';
 
   // ---------- レコード化 ----------
   function buildRecords(rows, map) {
-    var out = [], bad = 0;
+    var out = [], bad = 0, badTime = 0;
     for (var i = 1; i < rows.length; i++) {
       var r = rows[i], dt = parseDate(r[map.date]);
       if (!dt) { bad++; continue; }
+      // 開始時間（列が無い／空の場合は訪問日の列に時刻が含まれていればそれを使う）
+      var h = map.time >= 0 ? parseHour(r[map.time]) : null;
+      if (h === null) h = parseHour(String(r[map.date]).normalize('NFKC').replace(/^\s*\d{4}[\/\-.年]\d{1,2}[\/\-.月]\d{1,2}日?/, ''));
+      if (h === null) badTime++;          // 時刻不明: 日付のまま扱う
+      else if (h < DAY_START_HOUR) dt = shiftBack(dt);
       out.push({
         y: dt.y, m: dt.m, d: dt.d,
         pid: normId(r[map.patient]),
         visitor: map.visitor >= 0 ? (normName(r[map.visitor]) || BLANK) : BLANK
       });
     }
-    return { records: out, badDates: bad };
+    return { records: out, badDates: bad, badTimes: badTime };
   }
   function listMonths(records) {
     var s = {};
@@ -150,7 +171,7 @@
     return '﻿' + lines.map(function (l) { return l.map(csvCell).join(','); }).join('\r\n') + '\r\n';
   }
 
-  var api = { decodeBuffer: decodeBuffer, parseCSV: parseCSV, guessColumns: guessColumns, parseDate: parseDate,
+  var api = { decodeBuffer: decodeBuffer, parseCSV: parseCSV, guessColumns: guessColumns, parseHour: parseHour, parseDate: parseDate,
     buildRecords: buildRecords, listMonths: listMonths, listVisitors: listVisitors, aggregate: aggregate, toCSV: toCSV, BLANK: BLANK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

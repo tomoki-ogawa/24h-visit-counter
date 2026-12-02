@@ -46,13 +46,15 @@
     var missing = [];
     if (map.patient < 0) missing.push('患者ID');
     if (map.date < 0) missing.push('訪問日');
+    if (map.time < 0) missing.push('開始時間');
     if (map.visitor < 0) missing.push('訪問者1');
     if (missing.length) { showError('次の項目の列を選んでください: ' + missing.join('、')); return; }
     var b = Core.buildRecords(rows, map);
     records = b.records;
     if (!records.length) { showError('訪問日として読み取れる行がありません。「訪問日」の列を確認してください。'); return; }
     $('mapinfo').textContent = '読み取れた行: ' + records.length + ' 行' +
-      (b.badDates ? '（訪問日が読み取れず除外した行: ' + b.badDates + ' 行）' : '');
+      (b.badDates ? '（訪問日が読み取れず除外した行: ' + b.badDates + ' 行）' : '') +
+      (b.badTimes ? '／開始時間が読み取れず、訪問日のまま集計した行: ' + b.badTimes + ' 行' : '');
     var ms = Core.listMonths(records), msel = $('month'); msel.innerHTML = '';
     ms.forEach(function (ym) {
       var o = document.createElement('option'); o.value = ym;
